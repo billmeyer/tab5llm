@@ -1,0 +1,30 @@
+#pragma once
+
+// ---------------------------------------------------------------------------
+// Tab5 LLM Chat — compile-time configuration
+// ---------------------------------------------------------------------------
+
+// M5Unit-KEYBOARD supports several keyboard units; select the Tab5 one (A164).
+// Must be defined before including <M5UnitUnifiedKEYBOARD.h>.
+#ifndef USING_UNIT_TAB5_KEYBOARD
+#define USING_UNIT_TAB5_KEYBOARD
+#endif
+
+// Defaults offered by the on-device setup screens (changeable at runtime).
+#define API_BASE_URL_DEFAULT  "https://api.openai.com/v1"
+#define MODEL_NAME_DEFAULT    "gpt-4o-mini"
+#define SYSTEM_PROMPT_DEFAULT \
+  "You are a helpful assistant running on a small 5-inch tablet with a physical keyboard. " \
+  "Keep answers concise and use markdown (lists, code blocks) when it helps."
+
+// Conversation / input limits
+#define MAX_INPUT_CHARS        200   // characters accepted in the prompt line
+#define MAX_HISTORY_MESSAGES   60    // chat messages resent with each request
+#define MAX_HISTORY_CHARS      48000 // soft cap on total history size (chars)
+#define MAX_TRANSCRIPT_LINES   3000  // rendered lines kept in memory
+
+// LLM request parameters
+#define LLM_MAX_TOKENS             1024
+#define LLM_TEMPERATURE            0.7f
+#define WIFI_CONNECT_TIMEOUT_MS    20000
+#define LLM_STREAM_IDLE_TIMEOUT_MS 90000  // fail if no tokens arrive for this long

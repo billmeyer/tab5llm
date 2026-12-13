@@ -1,0 +1,10 @@
+# IDE / OS noise
+.idea/
+.vscode/
+.DS_Store
+
+# Build artifacts (arduino-cli keeps these in its cache, not here)
+*.bin
+*.elf
+*.hex
+build.log
