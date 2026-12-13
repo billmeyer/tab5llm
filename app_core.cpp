@@ -21,6 +21,7 @@ void App::begin() {
 
   _store.begin();
   _store.load(_settings);
+  applyBuildDefaults();
 
   _ui.drawSplash("Tab5 LLM", "ESP32-P4 · Tab5 Keyboard");
   delay(400);
@@ -205,6 +206,17 @@ void App::confirmEntry(Phase p) {
     default:
       break;
   }
+}
+
+// Fill the three credential fields that load() leaves empty when no NVS value
+// exists yet, from build-time defaults (secrets.h). The base URL, model and
+// system prompt are already defaulted by SettingsStore::load(). Nothing is
+// persisted here: a successful WiFi connect saves the working credentials,
+// and /config writes its own values — both of which then take precedence.
+void App::applyBuildDefaults() {
+  if (_settings.wifi_ssid.isEmpty()) _settings.wifi_ssid = WIFI_SSID_DEFAULT;
+  if (_settings.wifi_pass.isEmpty()) _settings.wifi_pass = WIFI_PASS_DEFAULT;
+  if (_settings.api_key.isEmpty())   _settings.api_key = API_TOKEN_DEFAULT;
 }
 
 void App::startConnect() {

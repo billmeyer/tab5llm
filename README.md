@@ -56,6 +56,32 @@ vLLM, …). The conversation keeps its full context until you `/clear`.
      release (download mode). USB-C data cable required.
    - Serial monitor: 115200 baud (USB CDC on the Type-C port).
 
+### Optional: bake in WiFi + API credentials
+
+To skip the setup screens on first boot entirely, copy `secrets.example.h` to
+`secrets.h` (same folder) and fill in your values before building:
+
+```sh
+cp secrets.example.h secrets.h   # then edit
+```
+
+`secrets.h` is git-ignored — nothing secret enters the repo. Available macros:
+`WIFI_SSID_DEFAULT`, `WIFI_PASS_DEFAULT`, `API_BASE_URL_DEFAULT`,
+`MODEL_NAME_DEFAULT`, `API_TOKEN_DEFAULT` (and optionally
+`SYSTEM_PROMPT_DEFAULT`). Leave any of them empty to fall back to the built-in
+default or the on-device entry screen.
+
+> **Precedence:** values entered on screen (`/config`) are stored in NVS and
+> always win over `secrets.h`, even after reflashing — so build-time values are
+> a first-boot convenience, not a lock-in.
+>
+> **Caution:** the values are compiled into the firmware binary. Anyone with a
+> copy of the `.bin` can extract them, so only bake in credentials for hardware
+> you control (and prefer a scoped/revocable API key).
+
+With WiFi + API fields filled in, a fresh device connects and goes straight to
+chat; with only some filled in, it stops at the first missing screen.
+
 ## First boot
 
 1. **WiFi** — enter SSID, then password (masked). Credentials are saved to NVS;
@@ -123,6 +149,7 @@ orange = offline · dim blue = idle/setup.
 | `transcript.*` | Scrollable rendered-line store + drawer (touch follow/auto-scroll) |
 | `chat_ui.*` | Layout, header bar, input box, setup entry screens |
 | `settings.*` | NVS persistence for WiFi + API credentials |
+| `secrets.example.h` | Template for `secrets.h` — optional build-time defaults (git-ignored) |
 | `theme.h` | Colors and fonts |
 | `config.h` | Compile-time defaults and limits |
 

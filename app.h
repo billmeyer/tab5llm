@@ -49,6 +49,7 @@ class App {
   void tickEntry(Phase p);
   void confirmEntry(Phase p);
 
+  void applyBuildDefaults();
   void startConnect();
   void tickConnect();
   void finishSetupAndEnterChat(bool keepHistory);

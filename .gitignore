@@ -3,6 +3,9 @@
 .vscode/
 .DS_Store
 
+# Local build-time credentials (see secrets.example.h) — never commit
+secrets.h
+
 # Build artifacts (arduino-cli keeps these in its cache, not here)
 *.bin
 *.elf
