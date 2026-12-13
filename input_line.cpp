@@ -42,17 +42,32 @@ size_t utf8CharLen(const String& s, size_t pos) {
 
 }  // namespace
 
+// Remove the whole UTF-8 character immediately before the caret. Step back one
+// byte onto the character's last byte, then walk back over continuation bytes
+// (0x80..0xBF) to its lead byte, and erase [start, caret). Caret 0 is a no-op.
+void InputLine::eraseBeforeCaret() {
+  if (_pos == 0) return;
+  size_t start = _pos - 1;                                               // last byte of previous char
+  while (start > 0 && ((uint8_t)_buf[start] & 0xC0) == 0x80) --start;    // back over continuation bytes
+  _buf.remove(start, _pos - start);
+  _pos = start;
+}
+
 bool InputLine::applyChars(const char* chars, size_t len) {
   if (len > 0) {
-    if (eqName(chars, len, "enter")) return true;
-    if (eqName(chars, len, "backspace")) {
-      // Delete the whole UTF-8 character before the caret.
-      size_t start = _pos;
-      while (start > 0 && ((uint8_t)_buf[start - 1] & 0xC0) == 0x80) --start;
-      if (start < _pos) { _buf.remove(start, _pos - start); _pos = start; }
+    // Whole-payload key-name matching. The A164 firmware (M5Tab5-Keyboard-
+    // Internal-FW, key_value_map) sends lower-case names — "enter",
+    // "backspace", "del", "left", … (upper-case with Aa/caps on; eqName is
+    // case-insensitive). Shorter variants ("bksp", "bs", "delete", "return")
+    // cover firmware revisions that name keys differently.
+    if (eqName(chars, len, "enter") || eqName(chars, len, "return")) return true;
+    if (eqName(chars, len, "backspace") || eqName(chars, len, "bksp") ||
+        eqName(chars, len, "bs")) {
+      eraseBeforeCaret();
       return false;
     }
-    if (eqName(chars, len, "del")) {
+    if (eqName(chars, len, "del") || eqName(chars, len, "delete") ||
+        eqName(chars, len, "forwarddelete") || eqName(chars, len, "fwddelete")) {
       if (_pos < _buf.length()) _buf.remove(_pos, utf8CharLen(_buf, _pos));
       return false;
     }
@@ -72,9 +87,7 @@ bool InputLine::applyChars(const char* chars, size_t len) {
       break;
     }
     if (c == 0x7F || c == '\b') {
-      size_t start = _pos;
-      while (start > 0 && ((uint8_t)_buf[start - 1] & 0xC0) == 0x80) --start;
-      if (start < _pos) { _buf.remove(start, _pos - start); _pos = start; }
+      eraseBeforeCaret();
       continue;
     }
     if (c == '\t') continue;   // Tab has no meaning in these fields

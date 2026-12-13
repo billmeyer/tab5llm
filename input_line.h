@@ -26,6 +26,9 @@ class InputLine {
   size_t caret() const { return _pos; }
 
  private:
+  // Remove the whole UTF-8 character immediately before the caret.
+  void eraseBeforeCaret();
+
   String _buf;
   size_t _maxChars;
   size_t _pos = 0;  // caret (insertion point), 0..length()

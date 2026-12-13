@@ -22,8 +22,8 @@ class KeyboardInput {
  public:
   struct CharEvent {
     String chars;   // copied out of the unit's event queue (safe after discard)
-    bool ctrl;
-    bool alt;
+    bool ctrl = false;
+    bool alt = false;
   };
 
   bool begin();      // configure Character mode + I2C bus, start event drain
