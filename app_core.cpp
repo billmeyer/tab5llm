@@ -11,6 +11,10 @@ void App::begin() {
   cfg.serial_baudrate = 115200;  // M5Unified starts Serial for us (0.3.x API)
   M5.begin(cfg);
 
+  // arduino-cli builds default to CORE_DEBUG_LEVEL=0, which silently swallows
+  // every M5_LOG* call. Raise the serial target at runtime instead.
+  M5.Log.setLogLevel(m5::log_target_serial, ESP_LOG_INFO);
+
   auto& lcd = M5.Display;
   if (lcd.height() > lcd.width()) lcd.setRotation(3);  // ensure landscape
 
@@ -29,7 +33,7 @@ void App::begin() {
   if (!_kb.begin()) {
     _ui.drawEntryScreen("Error",
                         "The Tab5 Keyboard (A164) was not detected on Ext.Port1.",
-                        "CHECK CONNECTION", "", false, false,
+                        "CHECK CONNECTION", "", 0, false, false,
                         "Seat the keyboard firmly in Ext.Port1, then power-cycle the Tab5.",
                         "", true);
     while (true) delay(1000);

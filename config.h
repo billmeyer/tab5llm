@@ -47,7 +47,11 @@
 #define MAX_TRANSCRIPT_LINES   3000  // rendered lines kept in memory
 
 // LLM request parameters
-#define LLM_MAX_TOKENS             1024
+// Reasoning ("thinking") models spend part of this budget on chain-of-thought
+// before the answer — keep it generous, or the answer never arrives. The
+// device renders the thinking dimmed, so a long budget stays readable.
+#define LLM_MAX_TOKENS             4096
 #define LLM_TEMPERATURE            0.7f
 #define WIFI_CONNECT_TIMEOUT_MS    20000
-#define LLM_STREAM_IDLE_TIMEOUT_MS 90000  // fail if no tokens arrive for this long
+#define LLM_FIRST_BYTE_TIMEOUT_MS 300000  // budget until the first token (model cold-start)
+#define LLM_STREAM_IDLE_TIMEOUT_MS 90000  // fail if no further tokens arrive for this long

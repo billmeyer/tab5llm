@@ -23,12 +23,14 @@ class ChatUi {
 
   void drawSplash(const String& line1, const String& line2);
   void drawHeader(const String& model, bool wifiUp, int8_t rssi, int historyMsgs, bool streaming);
-  void drawInput(const String& text, bool cursorOn, bool enabled, bool streaming);
+  // `caret` is the insertion point (0..text.length()); the visible window
+  // follows it.
+  void drawInput(const String& text, size_t caret, bool cursorOn, bool enabled, bool streaming);
 
   // Full-screen setup dialog: one labeled text field at a time.
   void drawEntryScreen(const String& title, const String& description, const String& label,
-                       const String& value, bool masked, bool cursorOn, const String& hint,
-                       const String& status, bool statusError);
+                       const String& value, size_t caret, bool masked, bool cursorOn,
+                       const String& hint, const String& status, bool statusError);
 
  private:
   M5GFX* _lcd = nullptr;

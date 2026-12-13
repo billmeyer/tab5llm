@@ -68,7 +68,8 @@ void ChatUi::drawHeader(const String& model, bool wifiUp, int8_t rssi, int histo
   }
 }
 
-void ChatUi::drawInput(const String& text, bool cursorOn, bool enabled, bool streaming) {
+void ChatUi::drawInput(const String& text, size_t caret, bool cursorOn, bool enabled,
+                       bool streaming) {
   auto& lcd = *_lcd;
   const Rect& r = _input;
   lcd.fillRect(r.x, r.y, r.w, r.h, theme::panel);
@@ -80,40 +81,66 @@ void ChatUi::drawInput(const String& text, bool cursorOn, bool enabled, bool str
   lcd.setTextColor(enabled ? theme::accent : theme::muted);
   lcd.drawString(">", r.x + 10, r.y + 8);
 
-  // Text: show the last two wrapped lines (terminal-style)
+  // Text: show up to two wrapped lines (terminal-style), following the caret.
   const int16_t x0 = r.x + 26;
   const int16_t rightEdge = r.x + r.w - 12;
   std::vector<VisualLine> lines;
   wrapPlain(lcd, rightEdge, text.c_str(), theme::inlineCodeF,
             enabled ? theme::text : theme::muted, lines, x0);
-  size_t start = lines.size() > 2 ? lines.size() - 2 : 0;
-  int16_t y = r.y + 8;
+
+  // Locate the caret: the run containing char `caret`, or past the last char.
+  const size_t len = text.length();
   int16_t cursorX = x0;
+  size_t caretLine = lines.empty() ? 0 : lines.size() - 1;
+  if (len > 0) {
+    bool found = false;
+    for (size_t i = 0; i < lines.size() && !found; ++i) {
+      for (const auto& run : lines[i].runs) {
+        const size_t rs = run.srcStart, rl = run.text.length();
+        if (caret < len && rs <= caret && caret < rs + rl) {
+          caretLine = i;
+          std::string pre = run.text.substr(0, caret - rs);
+          cursorX = run.x + std::max<int>(0, (int)lcd.textWidth(pre.c_str(), run.font));
+          found = true;
+          break;
+        }
+      }
+    }
+    if (!found && caret >= len) {  // after the last character: end of final run
+      for (size_t i = lines.size(); i-- > 0;) {
+        if (lines[i].runs.empty()) continue;
+        const StyleRun& run = lines[i].runs.back();
+        caretLine = i;
+        cursorX = run.x + std::max<int>(0, (int)lcd.textWidth(run.text.c_str(), run.font));
+        break;
+      }
+    }
+  }
+
+  // Window: bottom two lines, unless the caret sits above them.
+  size_t start = lines.size() > 2 ? std::min(caretLine, lines.size() - 2) : 0;
+  int16_t y = r.y + 8;
+  int16_t caretY = r.y + 8;
   for (size_t i = start; i < lines.size(); ++i) {
+    if (i == caretLine) caretY = y;
     const VisualLine& vl = lines[i];
-    int16_t lx = x0;
     for (const auto& run : vl.runs) {
       lcd.setFont(run.font);
       lcd.setTextColor(run.fg);
       lcd.drawString(run.text.c_str(), run.x, y);  // run.x is absolute
-      lx = run.x;
-      if (i == lines.size() - 1) {
-        cursorX = lx + std::max<int>(0, (int)lcd.textWidth(run.text.c_str(), run.font));
-      }
     }
-    if (vl.runs.empty()) cursorX = x0;
     y += 20;
   }
 
   if (cursorOn && enabled) {
-    lcd.fillRect(cursorX + 1, r.y + 8, 9, 34, theme::cursor);
+    lcd.fillRect(cursorX + 1, caretY, 9, 18, theme::cursor);
   }
 
   // Hint strip
   const int16_t hy = r.y + 56;
   lcd.setFont(theme::body);
   lcd.setTextDatum(top_left);
-  String hint = streaming ? "[Ctrl+C] stop stream" : "[Enter] send   [Bksp] edit";
+  String hint = streaming ? "[Ctrl+C] stop stream" : "[Enter] send   [arrows / Bksp / Del] edit";
   lcd.setTextColor(theme::muted);
   lcd.drawString(hint.c_str(), r.x + 12, hy);
   String cnt = String(text.length()) + "/" + String(MAX_INPUT_CHARS);
@@ -122,8 +149,8 @@ void ChatUi::drawInput(const String& text, bool cursorOn, bool enabled, bool str
 }
 
 void ChatUi::drawEntryScreen(const String& title, const String& description, const String& label,
-                             const String& value, bool masked, bool cursorOn, const String& hint,
-                             const String& status, bool statusError) {
+                             const String& value, size_t caret, bool masked, bool cursorOn,
+                             const String& hint, const String& status, bool statusError) {
   auto& lcd = *_lcd;
   lcd.startWrite();
   lcd.fillScreen(theme::bg);
@@ -189,7 +216,9 @@ void ChatUi::drawEntryScreen(const String& title, const String& description, con
     drawn = test;
   }
   lcd.drawString(drawn.c_str(), tx, by + bh / 2);
-  int16_t valW = lcd.textWidth(drawn.c_str(), entryFont);
+  // Caret clamped to the visible (width-truncated) prefix; font is monospace.
+  const size_t c = std::min(caret, drawn.length());
+  int16_t valW = lcd.textWidth(drawn.substring(0, c).c_str(), entryFont);
   if (cursorOn) {
     lcd.fillRect(tx + valW + 3, by + 14, 10, bh - 28, theme::cursor);
   }

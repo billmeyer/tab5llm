@@ -8,12 +8,23 @@
 #include <cctype>
 #include <string>
 
+// TRAP: the m5stack/esp32 core overrides String::substring(beginIndex, endIndex)
+// to take an END INDEX, where standard Arduino takes beginIndex + LENGTH.
+// (See WString.h in the core: "substring(unsigned int beginIndex, unsigned int
+// endIndex)".) A two-arg call with a non-zero start silently drops characters
+// from the end under one semantics or the other, so this helper builds the
+// result from single-arg substring() + remove(), which behave identically on
+// every core. (Elsewhere in this project all two-arg calls use the substring(0,
+// n) form, which is the same under either semantics.)
 inline String strTrim(const String& s) {
   size_t b = 0;
   while (b < s.length() && isspace((unsigned char)s[b])) ++b;
   size_t e = s.length();
   while (e > b && isspace((unsigned char)s[e - 1])) --e;
-  return s.substring(b, e - b);
+  if (b == 0 && e == s.length()) return s;
+  String out = s.substring(b);  // single-arg: s[b..end) on every core
+  out.remove(e - b);            // drop chars from index (e-b) on
+  return out;
 }
 
 inline String strToLower(const String& s) {

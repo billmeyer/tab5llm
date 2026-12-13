@@ -64,7 +64,7 @@ class App {
   void appendAssistantBlock(const String& markdownText);
   void appendInfoLine(const String& text, uint16_t color);
   void flushPendingLine();
-  void onToken(const char* s, size_t n);
+  void onToken(const char* s, size_t n, bool reasoning);
   void finishStream();
   void trimHistory();
 
@@ -98,6 +98,8 @@ class App {
   String _assistantBuf;    // full text of the in-flight reply (for history)
   String _pendingLine;     // markdown line being built, not yet committed
   bool _inCode = false;    // fenced-code state for the in-flight reply
+  bool _reasoningNow = false;  // pending line is reasoning ("thinking") text
+  bool _sawReasoning = false;  // this stream emitted any reasoning tokens
   bool _streaming = false;
   bool _previewPending = false;
   uint32_t _lastPreviewMs = 0;

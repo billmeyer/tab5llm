@@ -22,7 +22,7 @@ vLLM, …). The conversation keeps its full context until you `/clear`.
 │ Jitter is handled by the same threshold…                   │
 ├────────────────────────────────────────────────────────────┤
 │ > what about jitter?_                                      │
-│ [Enter] send   [Bksp] edit                          18/200 │
+│ [Enter] send   [arrows / Bksp / Del] edit          18/200 │
 └────────────────────────────────────────────────────────────┘
 ```
 
@@ -102,7 +102,9 @@ chat; with only some filled in, it stops at the first missing screen.
 | Key | Action |
 | --- | --- |
 | `Enter` | Send the prompt / confirm a setup field |
-| `Bksp` | Delete last character |
+| `Bksp` | Delete character before the caret |
+| `Del` | Delete character at the caret |
+| `←` / `→` | Move the caret (Home/End jump to line ends) |
 | `Aa` / `Sym` | Case toggle / symbol layer |
 | `Ctrl+C` | Stop a streaming reply (partial answer is kept in context) |
 
@@ -129,10 +131,20 @@ orange = offline · dim blue = idle/setup.
   means the API key travels over unverified TLS for `https://` hosts. Fine on a trusted
   LAN; be aware of it for public endpoints.
 - **NVS strings** are capped around 480 characters each (system prompt, base URL, …).
+- **`String::substring` portability trap**: the M5Stack/ESP32 core overrides the
+  two-argument form as `substring(beginIndex, endIndex)`, where standard Arduino
+  uses `substring(beginIndex, length)`. The two only agree when the start index
+  is 0. `strTrim()` in `strutil.h` is written to avoid two-arg calls with a
+  non-zero start for this reason — keep it that way if you touch it.
 - **Context caps**: history is limited to 60 messages / ~48k characters (oldest dropped
   first) — see `config.h`. Adjust `LLM_MAX_TOKENS` there if your model needs more.
 - **Markdown** support: `#` headings, `**bold**`, `*italic*`, `` `inline code` ``,
   fenced ``` code blocks, `[links](url)` (text only). Tables and images render as raw text.
+- **Reasoning ("thinking") models** (e.g. Qwen3/`-A3B` hybrids) stream a chain-of-thought in
+  `delta.reasoning_content` before the real answer. That thinking is shown dimmed under a
+  `Thinking…` marker; the answer follows under an `Assistant` label. Only the answer is kept
+  in context. If a model exhausts the token budget while still thinking, you'll see
+  `(stopped while thinking - no answer was produced)` — raise `LLM_MAX_TOKENS` in `config.h`.
 - The keyboard must be seated in Ext.Port1 before boot; if it isn't detected the app
   shows an error screen instead of starting chat.
 

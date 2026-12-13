@@ -36,7 +36,9 @@ struct ChatMsg {
 
 class LlmClient {
  public:
-  using TokenSink = std::function<void(const char*, size_t)>;
+  // `reasoning` marks tokens from hybrid "thinking" models
+  // (delta.reasoning_content instead of delta.content).
+  using TokenSink = std::function<void(const char*, size_t, bool)>;
   enum class State { Idle, Streaming, Done, Failed };
 
   void start(const LlmConfig& cfg, const std::vector<ChatMsg>& history, TokenSink sink);
@@ -50,6 +52,10 @@ class LlmClient {
 
  private:
   void feedBytes(const uint8_t* data, int n);
+  void feedClean(char c);      // one body byte (framing stripped or absent)
+  void feedSse(char c);        // SSE line assembly, unframed body
+  void feedSseChunked(char c); // SSE over chunked: drops framing lines structurally
+  void dechunk(char c);        // Transfer-Encoding: chunked state machine (JSON bodies)
   void processLine(String line);
   void fail(const String& msg);
   static String extractErrorBody(String body);
@@ -64,9 +70,32 @@ class LlmClient {
   NetworkClient* _stream = nullptr;  // response body stream (valid after begin)
   bool _useTls = false;
   bool _sseMode = true;
+  bool _sniffed = false;   // first-line content sniff done
+
+  // Body framing. Some servers send chunked framing WITHOUT a
+  // Transfer-Encoding header, so it is detected from the content itself:
+  // the first line of a chunked body is a hex size, which no valid JSON or
+  // SSE document starts with.
+  enum class Frame { Unknown, Chunked, Plain };
+  Frame _frame = Frame::Unknown;
+  String _prologue;        // raw bytes held while framing is undetermined
+
+  enum class ChunkSt { Size, Data, PostCrlf };
+  ChunkSt _chunkSt = ChunkSt::Size;
+  uint32_t _chunkLeft = 0;
+  String _chunkHex;
 
   String _lineBuf;    // partial SSE line
   String _jsonBuf;    // full body for non-streaming responses
-  uint32_t _lastActivity = 0;
+  uint32_t _lastActivity = 0;  // request start, then last body byte
+  uint32_t _bytesRx = 0;       // response body bytes received (0 = still waiting)
   TokenSink _sink;
+
+  // Stream diagnostics — logged when the stream closes.
+  uint32_t _dataLines = 0;     // SSE "data:" lines processed
+  uint32_t _otherLines = 0;    // non-empty lines that were not "data:" (not counted above)
+  uint32_t _dropLines = 0;     // chunk-framing lines dropped by the filter
+  uint32_t _parseFails = 0;    // data lines that were not valid JSON
+  uint32_t _tokAnswer = 0;     // tokens emitted as answer content
+  uint32_t _tokThink = 0;      // tokens emitted as reasoning content
 };

@@ -19,11 +19,14 @@ class InputLine {
   void setValue(const String& v) {
     _buf = v;
     if (_buf.length() > _maxChars) _buf = _buf.substring(0, _maxChars);
+    _pos = _buf.length();
   }
-  void clear() { _buf = ""; }
+  void clear() { _buf = ""; _pos = 0; }
   size_t length() const { return _buf.length(); }
+  size_t caret() const { return _pos; }
 
  private:
   String _buf;
   size_t _maxChars;
+  size_t _pos = 0;  // caret (insertion point), 0..length()
 };

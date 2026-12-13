@@ -15,15 +15,24 @@ const char* kHelpText =
     "- `/model <name>` — switch model without full config\n"
     "\n"
     "Keys\n"
-    "- **Enter** send · **Bksp** delete · **Aa / Sym** letters and symbols\n"
-    "- **Ctrl+C** stop a streaming reply\n"
+    "- **Enter** send · **Bksp/Del** delete · **Left/Right** move the caret\n"
+    "- **Aa / Sym** letters and symbols · **Ctrl+C** stop a streaming reply\n"
     "\n"
     "Scroll the transcript with your finger. The conversation keeps its full "
-    "context until you `/clear`.";
+    "context until you `/clear`. Reasoning models show their thinking dimmed "
+    "above the answer.";
 
 const char* kWelcomeText =
     "Hi — I'm your Tab5 assistant. Type a message and press **Enter**.\n\n"
     "Try `/help` for commands, or ask me anything.";
+
+// Dim the runs of reasoning ("thinking") lines so the real answer stands out.
+// Code/inline-code runs keep their own background color and stay legible.
+void dimThinkRuns(std::vector<VisualLine>& vls) {
+  for (auto& vl : vls)
+    for (auto& r : vl.runs)
+      if (r.bg < 0) r.fg = theme::muted;
+}
 }  // namespace
 
 void App::enterChat() {
@@ -114,11 +123,18 @@ void App::doSubmit(const String& text) {
   _assistantBuf = "";
   _pendingLine = "";
   _inCode = false;
+  _reasoningNow = false;
+  _sawReasoning = false;
   _streaming = true;
   _previewPending = false;
   _transcript.setFollow(true);
 
-  _llm.start(cfg, _history, [this](const char* s, size_t n) { onToken(s, n); });
+  // start() blocks until the response headers arrive (slow first token ⇒ long
+  // freeze): paint the streaming state + LED once so the screen doesn't look hung.
+  updateLed();
+  drawFrame();
+
+  _llm.start(cfg, _history, [this](const char* s, size_t n, bool r) { onToken(s, n, r); });
   if (_llm.state() == LlmClient::State::Failed) finishStream();
   _dirty = true;
 }
@@ -151,12 +167,28 @@ void App::runCommand(const String& cmd) {
 
 // ---- streaming -------------------------------------------------------------
 
-void App::onToken(const char* s, size_t n) {
+void App::onToken(const char* s, size_t n, bool reasoning) {
+  if (reasoning != _reasoningNow) {  // thinking <-> answer transition
+    if (_pendingLine.length()) flushPendingLine();
+    if (reasoning) {
+      if (!_sawReasoning) appendInfoLine("Thinking...", theme::muted);
+      _sawReasoning = true;
+    } else if (_sawReasoning) {
+      // label the real answer once the thinking is done
+      std::vector<VisualLine> out;
+      VisualLine lab;
+      lab.height = 16;
+      lab.runs.push_back({theme::bold, theme::assistant, -1, "Assistant", 8});
+      out.push_back(std::move(lab));
+      _transcript.append(std::move(out));
+    }
+    _reasoningNow = reasoning;
+  }
   for (size_t i = 0; i < n; ++i) {
     if (s[i] == '\n') flushPendingLine();
     else if (s[i] != '\r') _pendingLine += s[i];  // drop CR from CRLF endings
   }
-  _assistantBuf += String(s, n);
+  if (!reasoning) _assistantBuf += String(s, n);  // history keeps the answer only
   _previewPending = true;
 }
 
@@ -166,6 +198,7 @@ void App::flushPendingLine() {
   std::vector<VisualLine> out;
   _md.renderLine(_pendingLine.c_str(), _inCode, out);
   if (fence) _inCode = !_inCode;
+  if (_reasoningNow) dimThinkRuns(out);
   _transcript.append(std::move(out));
   _pendingLine = "";
 }
@@ -183,12 +216,16 @@ void App::finishStream() {
     trimHistory();
   } else if (aborted) {
     appendInfoLine("(stopped)", theme::muted);
+  } else if (_sawReasoning && st == LlmClient::State::Done) {
+    appendInfoLine("(stopped while thinking - no answer was produced)", theme::warn);
   }
   if (st == LlmClient::State::Failed && error.length()) {
     appendInfoLine(error, theme::error);
   }
 
   _assistantBuf = "";
+  _reasoningNow = false;
+  _sawReasoning = false;
   _input.clear();
   _dirty = true;
 }
@@ -326,7 +363,8 @@ void App::drawFrame() {
                    : "[Enter] retry · [Ctrl+C] change network";
       }
       _ui.drawEntryScreen("WiFi", "Connecting to your network.", "Network (SSID)",
-                          _settings.wifi_ssid, false, _connecting, hint, status, err);
+                          _settings.wifi_ssid, _settings.wifi_ssid.length(), false, _connecting,
+                          hint, status, err);
       break;
     }
     case Phase::SetupSsid:
@@ -336,8 +374,8 @@ void App::drawFrame() {
     case Phase::SetupModel:
     case Phase::SetupPrompt: {
       EntryMeta m = entryMeta(_phase);
-      _ui.drawEntryScreen(m.title, m.desc, m.label, _input.value(), m.masked, cursorBlink(),
-                          m.hint, _entryStatus, _entryStatusError);
+      _ui.drawEntryScreen(m.title, m.desc, m.label, _input.value(), _input.caret(), m.masked,
+                          cursorBlink(), m.hint, _entryStatus, _entryStatusError);
       break;
     }
     case Phase::Chat: {
@@ -348,11 +386,13 @@ void App::drawFrame() {
       bool havePreview = false;
       if (_streaming && _pendingLine.length()) {
         _md.renderLine(_pendingLine.c_str(), _inCode, preview);
+        if (_reasoningNow) dimThinkRuns(preview);
         havePreview = true;
       }
       _transcript.drawAll(havePreview ? &preview : nullptr);
 
-      _ui.drawInput(_input.value(), cursorBlink(), !_streaming && !_connecting, _streaming);
+      _ui.drawInput(_input.value(), _input.caret(), cursorBlink(), !_streaming && !_connecting,
+                    _streaming);
       break;
     }
     default:

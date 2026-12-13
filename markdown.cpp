@@ -47,6 +47,7 @@ void wrapPlain(M5GFX& lcd, int16_t rightEdge, const std::string& text,
 
   VisualLine vl;
   int16_t x = x0;
+  size_t srcPos = 0;  // index of the next unconsumed source character
   auto newLine = [&]() {
     out.push_back(std::move(vl));
     vl = VisualLine{};
@@ -55,22 +56,24 @@ void wrapPlain(M5GFX& lcd, int16_t rightEdge, const std::string& text,
 
   for (const auto& tok : toks) {
     bool isSpace = !tok.empty() && tok[0] == ' ';
-    if (isSpace && x == x0) continue;
+    if (isSpace && x == x0) { srcPos += tok.length(); continue; }
     int w = lcd.textWidth(tok.c_str(), font);
     if (x != x0 && x + w > rightEdge) newLine();
-    if (isSpace && x == x0) continue;  // became a leading space after the wrap
+    if (isSpace && x == x0) { srcPos += tok.length(); continue; }  // became a leading space after the wrap
     if (x == x0 && w > rightEdge - x0) {
       // Unbreakable token wider than the line (long URL, minified code): hard break.
       for (char ch : tok) {
         std::string one(1, ch);
         int cw = lcd.textWidth(one.c_str(), font);
         if (x != x0 && x + cw > rightEdge) newLine();
-        vl.runs.push_back({font, fg, -1, one, x});
+        vl.runs.push_back({font, fg, -1, one, x, srcPos});
+        ++srcPos;
         x += cw;
       }
       continue;
     }
-    vl.runs.push_back({font, fg, -1, tok, x});
+    vl.runs.push_back({font, fg, -1, tok, x, srcPos});
+    srcPos += tok.length();
     x += w;
   }
   out.push_back(std::move(vl));

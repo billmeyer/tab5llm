@@ -23,6 +23,8 @@ struct StyleRun {
   int16_t bg;        // -1 = transparent (line background shows through)
   std::string text;
   int16_t x;         // left offset within the visual line (px)
+  size_t srcStart = 0;  // index of this run's first char in the source string
+                       // (only wrapPlain fills this in; used to place a caret)
 };
 
 // One wrapped line ready for drawing.
