@@ -49,6 +49,7 @@ void wrapPlain(M5GFX& lcd, int16_t rightEdge, const std::string& text,
   int16_t x = x0;
   size_t srcPos = 0;  // index of the next unconsumed source character
   auto newLine = [&]() {
+    finishVisualLine(vl);
     out.push_back(std::move(vl));
     vl = VisualLine{};
     x = x0;
@@ -76,6 +77,7 @@ void wrapPlain(M5GFX& lcd, int16_t rightEdge, const std::string& text,
     srcPos += tok.length();
     x += w;
   }
+  finishVisualLine(vl);
   out.push_back(std::move(vl));
 }
 
@@ -102,8 +104,8 @@ void Markdown::fenceBar(const std::string& text, std::vector<VisualLine>& out) {
   if (lang.empty()) lang = "code";
   VisualLine vl;
   vl.code = true;
-  vl.height = 14;
   vl.runs.push_back({theme::body, theme::muted, -1, "[" + lang + "]", 10});
+  finishVisualLine(vl);
   out.push_back(std::move(vl));
 }
 
@@ -129,6 +131,7 @@ void Markdown::textLine(const std::string& text, std::vector<VisualLine>& out) {
   VisualLine vl;
   int16_t x = 8;
   auto newLine = [&]() {
+    finishVisualLine(vl);
     out.push_back(std::move(vl));
     vl = VisualLine{};
     x = 8;
@@ -157,6 +160,7 @@ void Markdown::textLine(const std::string& text, std::vector<VisualLine>& out) {
       x += w;
     }
   }
+  finishVisualLine(vl);
   out.push_back(std::move(vl));
 }
 

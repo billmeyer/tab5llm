@@ -12,6 +12,7 @@
 
 #include <Arduino.h>
 #include <M5GFX.h>
+#include <algorithm>
 #include <string>
 #include <vector>
 #include "theme.h"
@@ -33,6 +34,28 @@ struct VisualLine {
   int16_t height = 16;
   bool code = false;  // part of a fenced code block (shaded background)
 };
+
+// Full glyph-box height of a font (max ascent + descent over all glyphs),
+// per M5GFX's own font metrics. The built-in 7b fonts are much taller than
+// the old 16px assumption (body ~25px, 18pt headings ~36px), so lines must
+// be sized from this or adjacent lines' glyphs collide.
+inline int16_t fontPixelHeight(const lgfx::IFont* f) {
+  lgfx::FontMetrics m{};
+  f->getDefaultMetric(&m);
+  return m.height;
+}
+
+// Size a visual line's box to its tallest run's glyph height + theme leading.
+// Call on every completed line (run-less spacers keep the height they were
+// given). The transcript draws text centered in the box, so the leading is
+// split evenly above and below the glyphs.
+inline void finishVisualLine(VisualLine& vl) {
+  int16_t h = 0;
+  for (const auto& r : vl.runs) {
+    if (r.font) h = std::max(h, fontPixelHeight(r.font));
+  }
+  if (h > 0) vl.height = h + theme::lineGap;
+}
 
 // Word-wrap plain text into visual lines (user messages, labels, info lines).
 void wrapPlain(M5GFX& lcd, int16_t rightEdge, const std::string& text,

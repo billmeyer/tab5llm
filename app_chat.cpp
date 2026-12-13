@@ -177,8 +177,8 @@ void App::onToken(const char* s, size_t n, bool reasoning) {
       // label the real answer once the thinking is done
       std::vector<VisualLine> out;
       VisualLine lab;
-      lab.height = 16;
       lab.runs.push_back({theme::bold, theme::assistant, -1, "Assistant", 8});
+      finishVisualLine(lab);
       out.push_back(std::move(lab));
       _transcript.append(std::move(out));
     }
@@ -250,8 +250,8 @@ int16_t App::viewRightEdge() const {
 void App::appendUserMessage(const String& text) {
   std::vector<VisualLine> out;
   VisualLine lab;
-  lab.height = 16;
   lab.runs.push_back({theme::bold, theme::accent, -1, "You", 8});
+  finishVisualLine(lab);
   out.push_back(std::move(lab));
   wrapPlain(M5.Display, viewRightEdge(), text.c_str(), theme::body, theme::text, out);
   _transcript.append(std::move(out));
@@ -260,8 +260,8 @@ void App::appendUserMessage(const String& text) {
 void App::appendAssistantBlock(const String& markdownText) {
   std::vector<VisualLine> out;
   VisualLine lab;
-  lab.height = 16;
   lab.runs.push_back({theme::bold, theme::assistant, -1, "Assistant", 8});
+  finishVisualLine(lab);
   out.push_back(std::move(lab));
 
   bool inCode = false;

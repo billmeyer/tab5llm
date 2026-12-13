@@ -38,4 +38,9 @@ inline const lgfx::IFont* heading     = &fonts::FreeSansBold18pt7b;
 inline const lgfx::IFont* code        = &fonts::FreeMono9pt7b;
 inline const lgfx::IFont* inlineCodeF = &fonts::FreeMono12pt7b;
 
+// Leading: extra clear space added on top of each line's glyph box so
+// consecutive transcript lines never touch. Line height = tallest run's font
+// height + lineGap (see finishVisualLine in markdown.h). Tune here.
+inline constexpr int16_t lineGap = 6;
+
 }  // namespace theme
